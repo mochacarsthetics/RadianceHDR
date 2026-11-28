@@ -33,6 +33,31 @@ namespace wgd3d = winrt::Windows::Graphics::DirectX::Direct3D11;
 
 namespace rhdr
 {
+namespace
+{
+template <typename Session>
+auto TryDisableCursorImpl(Session& s, int) -> decltype(s.IsCursorCaptureEnabled(false), void())
+{
+    try { s.IsCursorCaptureEnabled(false); } catch (...) {}
+}
+
+template <typename Session>
+void TryDisableCursorImpl(Session&, ...)
+{
+}
+
+template <typename Session>
+auto TryDisableBorderImpl(Session& s, int) -> decltype(s.IsBorderRequired(false), void())
+{
+    try { s.IsBorderRequired(false); } catch (...) {}
+}
+
+template <typename Session>
+void TryDisableBorderImpl(Session&, ...)
+{
+}
+} // namespace
+
 struct WgcCapture::Impl
 {
     std::mutex mtx;
@@ -182,8 +207,8 @@ bool WgcCapture::Start(ID3D11Device* device, HWND targetHwnd, std::wstring& outE
             sz);
 
         auto sess = pool.CreateCaptureSession(capItem);
-        try { sess.IsCursorCaptureEnabled(false); } catch (...) {}
-        try { sess.IsBorderRequired(false); } catch (...) {}
+        TryDisableCursorImpl(sess, 0);
+        TryDisableBorderImpl(sess, 0);
 
         {
             std::lock_guard<std::mutex> lock(impl_->mtx);

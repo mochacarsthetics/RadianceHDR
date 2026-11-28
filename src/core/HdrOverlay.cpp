@@ -203,6 +203,10 @@ struct HdrOverlay::Impl
             return false;
         }
 
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
         SetWindowDisplayAffinity(overlayHwnd, WDA_EXCLUDEFROMCAPTURE);
 
         D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
