@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>RadianceHDR</AssemblyName>
+    <RootNamespace>RadianceHDR.UI</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\build\Release\RadianceHDRCore.dll"
+             Condition="Exists('..\..\build\Release\RadianceHDRCore.dll')">
+      <Link>RadianceHDRCore.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <EmbeddedResource Include="..\..\shaders\InverseToneMap.hlsl">
+      <LogicalName>Embedded.InverseToneMap.hlsl</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\presets\ASUS_TUF_VG27AQ3A.ini">
+      <LogicalName>Embedded.ASUS_TUF_VG27AQ3A.ini</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\presets\Acer_Nitro_XV275U_F3.ini">
+      <LogicalName>Embedded.Acer_Nitro_XV275U_F3.ini</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

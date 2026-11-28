@@ -1,0 +1,42 @@
+name: Radiance HDR CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build, validate HLSL, run tests, and package dist
+        shell: cmd
+        run: build.cmd
+
+      - name: Anti-cheat safety symbol audit
+        shell: pwsh
+        run: |
+          $forbidden = @('OpenProcess', 'ReadProcessMemory', 'WriteProcessMemory', 'VirtualAllocEx', 'CreateRemoteThread', 'SetWindowsHookEx')
+          $hits = Select-String -Path src\**\*, ui\**\*.cs -Pattern ($forbidden -join '|') -ErrorAction SilentlyContinue
+          if ($hits) {
+            $hits | Format-Table Path, LineNumber, Line
+            throw "Forbidden process-inspection/injection API detected!"
+          }
+          Write-Host "Audit passed: zero process handles or injection APIs found."
+
+      - name: Upload RadianceHDR dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RadianceHDR-win-x64
+          path: dist/

@@ -1,0 +1,459 @@
+<Window x:Class="RadianceHDR.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Radiance HDR"
+        Width="1040"
+        Height="860"
+        MinWidth="900"
+        MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ChassisBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="{StaticResource BodyFont}">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Header Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="22,14">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+                    <!-- Radiance Holographic Orb Ring -->
+                    <Grid Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Ellipse StrokeThickness="4">
+                            <Ellipse.Stroke>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#5FDDEC" Offset="0.0" />
+                                    <GradientStop Color="#8CF0C4" Offset="0.33" />
+                                    <GradientStop Color="#F49AD2" Offset="0.68" />
+                                    <GradientStop Color="#B2A3F6" Offset="1.0" />
+                                </LinearGradientBrush>
+                            </Ellipse.Stroke>
+                        </Ellipse>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Radiance "
+                                       FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="22"
+                                       FontWeight="Light"
+                                       Foreground="{DynamicResource InkBrush}" />
+                            <TextBlock Text="HDR"
+                                       FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="22"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource HoloBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="Public Edition · Inverse Tone Mapping · Borderless WGC Overlay"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource Ink2Brush}" />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource RadianceChip}"
+                            Background="{DynamicResource OkBgBrush}"
+                            BorderBrush="Transparent"
+                            Margin="16,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="ZERO INJECTION · WGC"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource OkBrush}" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Right">
+                    <Button x:Name="BtnHideToTray"
+                            Style="{StaticResource RadiancePillButton}"
+                            Content="Hide to Tray"
+                            Margin="0,0,10,0"
+                            Click="BtnHideToTray_Click" />
+                    <Border Background="{DynamicResource TileBrush}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="999"
+                            Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="RbDay"
+                                         Style="{StaticResource RadianceSegmentRadio}"
+                                         GroupName="ThemeGroup"
+                                         Content="Day"
+                                         Checked="ThemeRadio_Checked" />
+                            <RadioButton x:Name="RbNight"
+                                         Style="{StaticResource RadianceSegmentRadio}"
+                                         GroupName="ThemeGroup"
+                                         Content="Night"
+                                         IsChecked="True"
+                                         Checked="ThemeRadio_Checked" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="22,18">
+            <StackPanel MaxWidth="1120">
+
+                <!-- 1. Display Telemetry Card -->
+                <Border Style="{StaticResource RadianceCard}" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                            <TextBlock Text="CONNECTED DISPLAY" Style="{StaticResource EyebrowText}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Border x:Name="ChipHdrStatus" Style="{StaticResource RadianceChip}" Margin="0,0,8,0">
+                                    <TextBlock x:Name="TxtHdrStatus" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" Text="CHECKING HDR..." />
+                                </Border>
+                                <Border Style="{StaticResource RadianceChip}" Margin="0,0,8,0">
+                                    <TextBlock x:Name="TxtPnpChip" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Ink2Brush}" Text="PNP: —" />
+                                </Border>
+                                <Border Style="{StaticResource RadianceChip}" Margin="0,0,8,0">
+                                    <TextBlock x:Name="TxtEdidPeak" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Ink2Brush}" Text="EDID Peak: —" />
+                                </Border>
+                                <Border Style="{StaticResource RadianceChip}">
+                                    <TextBlock x:Name="TxtSdrWhite" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource Ink2Brush}" Text="SDR White: —" />
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="CmbDisplays"
+                                      Style="{StaticResource RadianceComboBox}"
+                                      DisplayMemberPath="DisplayLabel"
+                                      SelectionChanged="CmbDisplays_SelectionChanged" />
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource RadiancePillButton}"
+                                    Content="Refresh Displays"
+                                    Margin="10,0,0,0"
+                                    Click="BtnRefreshDisplays_Click" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- 2. Monitor Calibration Presets + Patterns Card -->
+                <Border Style="{StaticResource RadianceCard}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="MONITOR CALIBRATION PRESETS" Style="{StaticResource EyebrowText}" />
+                                <TextBlock Text="Built-in calibrated monitor presets (ASUS VG27AQ3A, Acer Nitro XV275U F3) and automatic EDID detection."
+                                           FontSize="12.5" Foreground="{DynamicResource Ink2Brush}" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBox x:Name="TxtNewPresetName"
+                                         Style="{StaticResource RadianceTextBox}"
+                                         Width="170"
+                                         Height="32"
+                                         Margin="0,0,8,0"
+                                         ToolTip="Enter custom preset name" />
+                                <Button Style="{StaticResource RadiancePillButton}"
+                                        Content="+ Save Preset"
+                                        Click="BtnSavePreset_Click" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <WrapPanel x:Name="PresetButtonsPanel" Margin="0,0,0,12" />
+
+                        <!-- Calibration Notes Banner -->
+                        <Border Background="{DynamicResource TileBrush}"
+                                BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="14,10"
+                                Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock x:Name="TxtPresetMeta"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           Text="Panel info" />
+                                <TextBlock x:Name="TxtCalibrationNotes"
+                                           FontSize="12.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Ink2Brush}"
+                                           Margin="0,4,0,0"
+                                           Text="Select a monitor preset to view OSD and Windows HDR calibration notes." />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Visual Calibration Pattern Strip -->
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="CALIBRATION PATTERNS" Style="{StaticResource EyebrowText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Border Background="{DynamicResource TileBrush}"
+                                        BorderBrush="{DynamicResource LineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="999"
+                                        Padding="3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="RbCalibOff" Style="{StaticResource RadianceSegmentRadio}" GroupName="CalibGroup" Content="Off" IsChecked="True" Checked="CalibRadio_Checked" />
+                                        <RadioButton x:Name="RbCalibWhite" Style="{StaticResource RadianceSegmentRadio}" GroupName="CalibGroup" Content="White Clipping" Checked="CalibRadio_Checked" />
+                                        <RadioButton x:Name="RbCalibBlack" Style="{StaticResource RadianceSegmentRadio}" GroupName="CalibGroup" Content="Black Floor" Checked="CalibRadio_Checked" />
+                                        <RadioButton x:Name="RbCalibDeband" Style="{StaticResource RadianceSegmentRadio}" GroupName="CalibGroup" Content="Gradient Deband" Checked="CalibRadio_Checked" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtCalibHint"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource Ink2Brush}"
+                                       Text="Projects HDR test pattern directly onto the selected display." />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Target Window & Overlay Controls Card -->
+                <Border Style="{StaticResource RadianceCard}" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="BORDERLESS GAME CAPTURE &amp; HDR OVERLAY" Style="{StaticResource EyebrowText}" VerticalAlignment="Center" />
+                            <Border x:Name="ChipShaderStatus"
+                                    Style="{StaticResource RadianceChip}"
+                                    HorizontalAlignment="Right"
+                                    Background="{DynamicResource OkBgBrush}"
+                                    BorderBrush="Transparent">
+                                <TextBlock x:Name="TxtShaderStatus"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource OkBrush}"
+                                           Text="SHADER OK" />
+                            </Border>
+                        </DockPanel>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="CmbWindows"
+                                      Style="{StaticResource RadianceComboBox}"
+                                      DisplayMemberPath="DisplayLabel" />
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource RadiancePillButton}"
+                                    Content="Refresh Windows"
+                                    Margin="10,0,0,0"
+                                    Click="BtnRefreshWindows_Click" />
+                            <Button x:Name="BtnToggleOverlay"
+                                    Grid.Column="2"
+                                    Style="{StaticResource RadiancePrimaryButton}"
+                                    Content="Enable HDR Overlay"
+                                    MinWidth="175"
+                                    Margin="10,0,0,0"
+                                    Click="BtnToggleOverlay_Click" />
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <CheckBox x:Name="ChkSplitScreen"
+                                      Style="{StaticResource RadianceToggle}"
+                                      Content="Split-Screen SDR / HDR"
+                                      VerticalAlignment="Center"
+                                      Checked="SplitCheck_Changed"
+                                      Unchecked="SplitCheck_Changed" />
+
+                            <CheckBox x:Name="ChkPinAbove"
+                                      Grid.Column="1"
+                                      Style="{StaticResource RadianceToggle}"
+                                      Content="Keep Panel Above Overlay"
+                                      IsChecked="True"
+                                      Margin="20,0,20,0"
+                                      VerticalAlignment="Center"
+                                      Checked="PinAbove_Changed"
+                                      Unchecked="PinAbove_Changed" />
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Split:" FontSize="12" Foreground="{DynamicResource Ink2Brush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <Slider x:Name="SldSplitPos"
+                                        Style="{StaticResource RadianceSlider}"
+                                        Width="150"
+                                        Minimum="0.05" Maximum="0.95" Value="0.50"
+                                        TickFrequency="0.01"
+                                        ValueChanged="SliderParam_ValueChanged" />
+                                <TextBlock x:Name="ValSplitPos"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                           Foreground="{DynamicResource Ink2Brush}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0" Text="50%" />
+                            </StackPanel>
+
+                            <Button Grid.Column="3"
+                                    Style="{StaticResource RadiancePillButton}"
+                                    Content="Reload HLSL Shader"
+                                    Click="BtnReloadShader_Click" />
+                        </Grid>
+
+                        <TextBlock x:Name="TxtShaderError"
+                                   Visibility="Collapsed"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource WarnBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Tunable Inverse Tone Mapping Sliders -->
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Column: Luminance & Tone -->
+                    <Border Grid.Column="0" Style="{StaticResource RadianceCard}">
+                        <StackPanel>
+                            <TextBlock Text="LUMINANCE &amp; TONE CURVE" Style="{StaticResource EyebrowText}" Margin="0,0,0,12" />
+
+                            <!-- Peak Brightness -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Peak Brightness" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValPeak" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="283 nits" />
+                            </DockPanel>
+                            <Slider x:Name="SldPeak" Style="{StaticResource RadianceSlider}" Minimum="150" Maximum="2000" Value="283" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Paper White -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Paper White (SDR Content)" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValPaperWhite" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="140 nits" />
+                            </DockPanel>
+                            <Slider x:Name="SldPaperWhite" Style="{StaticResource RadianceSlider}" Minimum="60" Maximum="500" Value="140" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Highlight Rolloff -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Highlight Rolloff (HDR Boost)" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValRolloff" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.55" />
+                            </DockPanel>
+                            <Slider x:Name="SldRolloff" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.55" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Black Floor -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Black Floor Toe" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValBlackFloor" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.008" />
+                            </DockPanel>
+                            <Slider x:Name="SldBlackFloor" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="0.040" Value="0.008" TickFrequency="0.001" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- SDR Decode Gamma -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="SDR Decode Gamma" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValGamma" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="2.20" />
+                            </DockPanel>
+                            <Slider x:Name="SldGamma" Style="{StaticResource RadianceSlider}" Minimum="1.80" Maximum="2.60" Value="2.20" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Right Column: Color, Gamut & Signal -->
+                    <Border Grid.Column="2" Style="{StaticResource RadianceCard}">
+                        <StackPanel>
+                            <TextBlock Text="COLOR, GAMUT &amp; DEBANDING" Style="{StaticResource EyebrowText}" Margin="0,0,0,12" />
+
+                            <!-- Contrast -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Contrast" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValContrast" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="1.06×" />
+                            </DockPanel>
+                            <Slider x:Name="SldContrast" Style="{StaticResource RadianceSlider}" Minimum="0.70" Maximum="1.50" Value="1.06" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Saturation -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Saturation" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValSaturation" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="1.04×" />
+                            </DockPanel>
+                            <Slider x:Name="SldSaturation" Style="{StaticResource RadianceSlider}" Minimum="0.50" Maximum="1.60" Value="1.04" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Gamut Expansion -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Gamut Expansion (Rec.709 → P3)" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValGamut" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.35" />
+                            </DockPanel>
+                            <Slider x:Name="SldGamut" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.35" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Hue Preservation -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Hue Preservation" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValHue" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.85" />
+                            </DockPanel>
+                            <Slider x:Name="SldHue" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.85" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+
+                            <!-- Deband -->
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Deband &amp; IGN Dither" FontSize="13" FontWeight="Medium" />
+                                <TextBlock x:Name="ValDeband" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.50" />
+                            </DockPanel>
+                            <Slider x:Name="SldDeband" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.50" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 5. Per-Game Profiles Card -->
+                <Border Style="{StaticResource RadianceCard}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                            <TextBlock Text="PER-GAME PROFILES" Style="{StaticResource EyebrowText}" />
+                            <TextBlock Text="Keyed by window title (no process handle)" FontSize="11.5" Foreground="{DynamicResource Ink2Brush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="CmbGameProfiles"
+                                  Grid.Column="1"
+                                  Style="{StaticResource RadianceComboBox}"
+                                  SelectionChanged="CmbGameProfiles_SelectionChanged" />
+                        <Button Grid.Column="2" Style="{StaticResource RadiancePillButton}" Content="Save for Target Window" Margin="10,0,0,0" Click="BtnSaveGameProfile_Click" />
+                        <Button Grid.Column="3" Style="{StaticResource RadiancePillButton}" Content="Delete" Margin="8,0,0,0" Click="BtnDeleteGameProfile_Click" />
+                        <Button Grid.Column="4" Style="{StaticResource RadiancePillButton}" Content="Reset to Preset" Margin="8,0,0,0" Click="BtnResetPreset_Click" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer Status Bar -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="22,10">
+            <DockPanel>
+                <TextBlock FontFamily="{StaticResource MonoFont}"
+                           FontSize="11"
+                           Foreground="{DynamicResource Ink2Brush}"
+                           Text="Hotkeys: Alt+Shift+H Toggle HDR · Alt+Shift+C Split-Screen · Alt+Shift+U Show/Hide · Alt+Shift+R Reload Shader"
+                           VerticalAlignment="Center" />
+                <TextBlock x:Name="TxtFooterStatus"
+                           HorizontalAlignment="Right"
+                           FontFamily="{StaticResource MonoFont}"
+                           FontSize="11"
+                           Foreground="{DynamicResource AccentBrush}"
+                           Text="Idle · Borderless Windowed + Windows HDR required"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
