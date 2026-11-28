@@ -24,9 +24,40 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build, validate HLSL, run tests, and package dist
+      - name: Setup MSVC Developer Environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Validate HLSL shader
         shell: cmd
-        run: build.cmd
+        run: |
+          where fxc >nul 2>&1 || exit /b 0
+          fxc /nologo /T vs_5_0 /E VSMain /Fo NUL shaders\InverseToneMap.hlsl
+          fxc /nologo /T ps_5_0 /E PSMain /Fo NUL shaders\InverseToneMap.hlsl
+
+      - name: Configure and build native core
+        shell: cmd
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release
+
+      - name: Run native core tests
+        shell: cmd
+        run: build\Release\RadianceHDRTests.exe
+
+      - name: Publish standalone RadianceHDR.exe
+        shell: cmd
+        run: |
+          if exist dist rmdir /s /q dist
+          dotnet restore ui\RadianceHDR.UI\RadianceHDR.UI.csproj -r win-x64 --configfile ui\RadianceHDR.UI\NuGet.Config --nologo
+          dotnet publish ui\RadianceHDR.UI\RadianceHDR.UI.csproj -c Release -r win-x64 --self-contained true --no-restore -o dist --nologo
+          if not exist dist\shaders mkdir dist\shaders
+          if not exist dist\presets mkdir dist\presets
+          copy /Y shaders\InverseToneMap.hlsl dist\shaders\ >nul
+          copy /Y presets\*.ini dist\presets\ >nul
+
+      - name: Package portable ZIP and setup EXE
+        shell: cmd
+        run: call package.cmd
 
       - name: Anti-cheat safety symbol audit
         shell: pwsh

@@ -30,7 +30,7 @@ if exist build\portable_stage\RadianceHDR.crash.log del /q build\portable_stage\
 copy /Y README.md build\portable_stage\ >nul || exit /b 1
 if exist LICENSE copy /Y LICENSE build\portable_stage\ >nul
 
-tar.exe -a -c -f release\RadianceHDR-Portable-win-x64.zip -C build\portable_stage . || exit /b 1
+powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('build\portable_stage', 'release\RadianceHDR-Portable-win-x64.zip', [System.IO.Compression.CompressionLevel]::Optimal, $false)" || exit /b 1
 
 echo === [2/3] Building Native Setup Installer (release\RadianceHDR-Setup-win-x64.exe) ===
 rc.exe /nologo /fo build\setup.res installer\setup.rc || exit /b 1

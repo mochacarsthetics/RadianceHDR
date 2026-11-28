@@ -20,6 +20,7 @@ if errorlevel 1 (
     echo [ERROR] Failed to initialize vcvars64.bat.
     exit /b 1
 )
+cd /d "%~dp0"
 
 where cmake >nul 2>&1
 if errorlevel 1 (
@@ -41,7 +42,7 @@ if defined FXC (
 )
 
 echo === [2/5] Configuring and Building Native Core (CMake Release) ===
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 || exit /b 1
+cmake -S . -B build -A x64 || exit /b 1
 cmake --build build --config Release || exit /b 1
 
 echo === [3/5] Running Native Core Tests ===
