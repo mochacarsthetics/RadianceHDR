@@ -1,0 +1,2 @@
+#define IDR_PAYLOAD 101
+IDR_PAYLOAD RCDATA "..\\release\\RadianceHDR-Portable-win-x64.zip"

@@ -67,6 +67,13 @@ Inside the **Monitor Calibration Presets** panel, switch **Calibration Patterns*
 
 ---
 
+## Portable vs. Installable Versions
+
+- **Portable (`RadianceHDR-Portable-win-x64.zip`):** Extract anywhere and run `RadianceHDR.exe`. All settings (`RadianceHDR.ini`), shaders (`shaders\InverseToneMap.hlsl`), and monitor presets (`presets\*.ini`) stay self-contained in the extracted folder.
+- **Installable (`RadianceHDR-Setup-win-x64.exe`):** Installs per-user into `%LOCALAPPDATA%\Programs\RadianceHDR` (no administrator elevation required), creates a **Radiance HDR** Start Menu shortcut, and registers an entry in *Windows Settings → Apps → Installed apps* for clean one-click uninstallation.
+
+---
+
 ## Building from Source
 
 Prerequisites: Visual Studio 2022 Build Tools (C++ Desktop workload + Windows 10/11 SDK) and .NET 10 SDK.
@@ -75,4 +82,4 @@ Prerequisites: Visual Studio 2022 Build Tools (C++ Desktop workload + Windows 10
 build.cmd
 ```
 
-This validates `shaders/InverseToneMap.hlsl` with `fxc.exe`, builds `RadianceHDRCore.dll` with static `/MT` CRT and `RadianceHDRTests.exe`, runs all native tests, and publishes a self-contained single-file `dist\RadianceHDR.exe`.
+This validates `shaders/InverseToneMap.hlsl` with `fxc.exe`, builds `RadianceHDRCore.dll` with static `/MT` CRT and `RadianceHDRTests.exe`, runs all native tests, publishes a self-contained single-file `dist\RadianceHDR.exe`, and builds both `release\RadianceHDR-Portable-win-x64.zip` and `release\RadianceHDR-Setup-win-x64.exe`.

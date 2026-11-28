@@ -35,8 +35,10 @@ jobs:
           }
           Write-Host "Audit passed: zero process handles or injection APIs found."
 
-      - name: Upload RadianceHDR dist artifact
+      - name: Upload RadianceHDR Portable and Installer artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RadianceHDR-win-x64
-          path: dist/
+          name: RadianceHDR-win-x64-release
+          path: |
+            release/RadianceHDR-Portable-win-x64.zip
+            release/RadianceHDR-Setup-win-x64.exe

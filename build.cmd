@@ -62,6 +62,8 @@ if not exist dist\presets mkdir dist\presets
 copy /Y shaders\InverseToneMap.hlsl dist\shaders\ >nul || exit /b 1
 copy /Y presets\*.ini dist\presets\ >nul || exit /b 1
 
+call package.cmd || exit /b 1
+
 echo.
-echo [SUCCESS] Build and tests complete! Run dist\RadianceHDR.exe
+echo [SUCCESS] Build, tests, and portable/installer packaging complete!
 exit /b 0
