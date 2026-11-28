@@ -3,9 +3,13 @@ name: Radiance HDR CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -42,3 +46,15 @@ jobs:
           path: |
             release/RadianceHDR-Portable-win-x64.zip
             release/RadianceHDR-Setup-win-x64.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" `
+            release/RadianceHDR-Portable-win-x64.zip `
+            release/RadianceHDR-Setup-win-x64.exe `
+            --title "Radiance HDR $env:GITHUB_REF_NAME" `
+            --generate-notes
