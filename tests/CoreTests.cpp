@@ -70,7 +70,7 @@ int main()
         CHECK(asus.id == L"ASUS_TUF_VG27AQ3A");
         CHECK(Approx(asus.params.peakBrightness, 283.0f));
         CHECK(Approx(asus.params.paperWhite, 140.0f));
-        CHECK(Approx(asus.params.highlightRolloff, 0.55f));
+        CHECK(Approx(asus.params.highlightRolloff, 0.65f));
         CHECK(Approx(asus.params.blackFloor, 0.008f));
         CHECK(Approx(asus.params.sdrDecodeGamma, 2.20f));
 
@@ -78,11 +78,18 @@ int main()
         CHECK(rhdr::LoadPresetFile((root / "presets" / "Acer_Nitro_XV275U_F3.ini").wstring(), acer));
         CHECK(acer.id == L"Acer_Nitro_XV275U_F3");
         CHECK(Approx(acer.params.peakBrightness, 1000.0f));
-        CHECK(Approx(acer.params.paperWhite, 220.0f));
-        CHECK(Approx(acer.params.highlightRolloff, 0.75f));
-        CHECK(Approx(acer.params.blackFloor, 0.004f));
+        CHECK(Approx(acer.params.paperWhite, 180.0f));
+        CHECK(Approx(acer.params.highlightRolloff, 0.55f));
+        CHECK(Approx(acer.params.blackFloor, 0.003f));
         CHECK(Approx(acer.params.huePreservation, 0.90f));
-        std::printf("[PASS] Calibrated presets loaded (ASUS VG27AQ3A & Acer Nitro XV275U F3)\n");
+
+        rhdr::PresetDefinition acerNight;
+        CHECK(rhdr::LoadPresetFile((root / "presets" / "Acer_Nitro_XV275U_F3_Night.ini").wstring(), acerNight));
+        CHECK(acerNight.id == L"Acer_Nitro_XV275U_F3_Night");
+        CHECK(Approx(acerNight.params.peakBrightness, 800.0f));
+        CHECK(Approx(acerNight.params.paperWhite, 130.0f));
+        CHECK(acerNight.params.paperWhite < acer.params.paperWhite);
+        std::printf("[PASS] Calibrated presets loaded (ASUS VG27AQ3A, Acer Nitro XV275U F3 + Night)\n");
     }
 
     // 4. INI save/load round-trip with per-game profile

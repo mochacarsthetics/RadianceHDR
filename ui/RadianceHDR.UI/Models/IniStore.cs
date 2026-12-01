@@ -42,7 +42,8 @@ namespace RadianceHDR.UI.Models
                 {
                     "ASUS_TUF_VG27AQ3A" => 0,
                     "Acer_Nitro_XV275U_F3" => 1,
-                    _ => 2
+                    "Acer_Nitro_XV275U_F3_Night" => 2,
+                    _ => 3
                 };
                 int cmp = Rank(a.Id).CompareTo(Rank(b.Id));
                 return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);

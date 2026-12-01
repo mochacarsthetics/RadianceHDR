@@ -23,27 +23,60 @@ Unlike **SpecialK**, which injects a DLL into the game process and hooks DirectX
 - **Preset (`presets/ASUS_TUF_VG27AQ3A.ini`):**
   - `PeakBrightness = 283.0 nits` (prevents monitor tone-mapper clipping)
   - `PaperWhite = 140.0 nits` (+1.0 stop specular headroom without dimming diffuse gameplay)
-  - `HighlightRolloff = 0.55`, `Contrast = 1.06`, `Saturation = 1.04`, `GamutExpansion = 0.35`
-  - `BlackFloor = 0.008`, `HuePreservation = 0.85`, `SdrDecodeGamma = 2.20`, `Deband = 0.50`
+  - `HighlightRolloff = 0.65` (earlier knee, because there is only ~1 stop of headroom), `Contrast = 1.05`, `Saturation = 1.02`, `GamutExpansion = 0.30`
+  - `BlackFloor = 0.008` (offsets IPS glow), `HuePreservation = 0.85`, `SdrDecodeGamma = 2.20`, `Deband = 0.50`
 - **Recommended Setup:**
   - Windows Settings → System → Display → **Use HDR = On**.
   - ASUS Monitor OSD → HDR = **ASUS Gaming HDR** or **Console HDR**.
-  - Windows HDR Calibration App → Min `0.20`, Max `283`, Full-Frame `283`.
+  - Windows HDR Calibration App → Min `0.20`, Max `283`, Full-Frame `283` (edge-lit: full-frame equals peak).
 
 ### 2. Acer Nitro XV275U F3 (`UM.HX5AA.302`)
 - **Panel:** 27" 2560×1440 @ 320 Hz Fast IPS Quantum Dot Mini-LED (**1,152 local dimming zones**, **VESA DisplayHDR 1000**)
-- **Preset (`presets/Acer_Nitro_XV275U_F3.ini`):**
-  - `PeakBrightness = 1000.0 nits` (nudge up to `1050`–`1100` using the built-in **White Clipping** pattern if the panel shows extra headroom)
-  - `PaperWhite = 220.0 nits` (bright daytime clarity + +2.2 stops highlight punch + minimizes Mini-LED blooming)
-  - `HighlightRolloff = 0.75`, `Contrast = 1.05`, `Saturation = 1.03`, `GamutExpansion = 0.45`
-  - `BlackFloor = 0.004`, `HuePreservation = 0.90`, `SdrDecodeGamma = 2.20`, `Deband = 0.45`
-- **Recommended Setup:**
-  - Windows Settings → System → Display → **Use HDR = On**.
-  - Acer Monitor OSD → Enable HDR + set **Local Dimming** to **Normal** or **Fast**.
-  - Windows HDR Calibration App → Min `0.00`, Max `1000`, Full-Frame `1000`.
+- **Balanced preset (`presets/Acer_Nitro_XV275U_F3.ini`):** for day use / lit rooms
+  - `PeakBrightness = 1000 nits`, `PaperWhite = 180 nits`, `HighlightRolloff = 0.55`
+  - `Contrast = 1.03`, `Saturation = 1.00`, `GamutExpansion = 0.25` (the QD panel is already wide-gamut; more oversaturates skin and foliage)
+  - `BlackFloor = 0.003`, `HuePreservation = 0.90`, `SdrDecodeGamma = 2.20`, `Deband = 0.40`
+- **Night preset (`presets/Acer_Nitro_XV275U_F3_Night.ini`):** for dark rooms, with less blooming around the HUD
+  - `PeakBrightness = 800 nits`, `PaperWhite = 130 nits`, `HighlightRolloff = 0.50`, `GamutExpansion = 0.20`, `BlackFloor = 0.002`
+- See **[Acer Nitro XV275U — Windows 11 HDR Setup](#acer-nitro-xv275u--windows-11-hdr-setup)** below for the monitor and Windows settings.
 
 ### 3. Auto (`Auto_EDID`)
 Automatically reads `IDXGIOutput6::GetDesc1()` (`MaxLuminance`, `MinLuminance`) and Windows' `SDRWhiteLevel` for any connected HDR display.
+
+## Acer Nitro XV275U — Windows 11 HDR Setup
+
+These settings get the panel working as intended with Windows 11 HDR, whether or not Radiance HDR is running. OSD menu names can differ slightly between firmware versions.
+
+**1. Cable**
+- Use **DisplayPort 1.4**. HDMI 2.0 does not have the bandwidth for 1440p at high refresh with 10-bit HDR, so the signal falls back to lower refresh, lower bit depth or chroma subsampling.
+
+**2. Windows**
+- Settings → System → Display → **Use HDR = On** (shortcut: `Win + Alt + B`).
+- Same page → **SDR content brightness ≈ 25** for gaming (about 180 nits, which matches the Balanced preset's paper white). Use **≈ 10–15** for night use or colour work (about 120–140 nits). The slider maps to roughly `80 + 4 × value` nits.
+- Settings → Display → Color profile / Advanced → **Automatic color management = On** (Windows 11 22H2+). This keeps sRGB desktop apps from being stretched to the panel's wide gamut.
+- Run the **Windows HDR Calibration** app (Microsoft Store). For each of the three patterns, move the slider until the pattern **just disappears**. Do **not** type `1000` for Full-Frame: Mini-LED full-screen brightness is far lower than its small-window peak, and over-reporting it makes bright scenes clip and blow out. Save the profile.
+
+**3. Monitor OSD**
+- **HDR = Auto**, so the monitor follows the signal. Don't force an HDR picture mode while Windows HDR is off: that stretches an SDR signal and causes the overexposed, blown-out look people report.
+- In HDR mode, **brightness is locked** and **local dimming may be locked or set automatically**. That is normal, because the HDR signal drives brightness. If local dimming is adjustable, start with the middle setting. Stronger settings add contrast but also more blooming around bright objects on dark backgrounds.
+- Turn off extras that fight HDR: dynamic/adaptive contrast, blue-light filter and black boost changes (leave at default). Overdrive: **Normal**.
+
+**4. Games**
+- **Native HDR games:** enable HDR in-game. Set peak to the value from the calibration app and paper white/UI brightness to around 180–200 nits.
+- **SDR games:** use **Windows Auto HDR** (DX11/DX12) or the Radiance HDR overlay (any API, borderless windowed). Don't stack both on the same game.
+
+**5. Colour-critical / design work**
+- Either keep HDR on with Automatic color management on and SDR content brightness around 10–15, or switch to **SDR + the monitor's sRGB mode** for print or web work where exact sRGB matters. Windows HDR shows SDR apps with the piecewise sRGB curve, which can lift shadows slightly compared with a gamma-2.2 SDR display.
+
+---
+
+## How the HDR Expansion Works
+
+- SDR content is decoded and shown at **Paper White**. Only content above a **knee** (set by *Highlight Boost*) is expanded toward **Peak Brightness**, so midtones, skin and ground stay natural.
+- **Scene-adaptive brightness:** the engine measures the average picture level of each captured frame (GPU mip chain, read back without stalling) and smoothly reduces highlight expansion in bright, full-screen scenes such as sunny skies, snow or white menus. This avoids glare and the panel's full-field brightness limiter, and keeps Mini-LED blooming down.
+- The overlay keeps at most one frame in flight and only re-presents when the game delivers a new frame, to keep added latency low.
+
+> **Screenshots / OBS:** the overlay window is excluded from capture so it can't capture itself. Screenshots and recordings show the original SDR game, not the HDR overlay.
 
 ---
 

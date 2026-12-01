@@ -55,7 +55,7 @@ namespace RadianceHDR.UI.Models
             {
                 PeakBrightness = MathF.Round(edidMax, 0),
                 PaperWhite = MathF.Round(paper, 0),
-                HighlightRolloff = edidMax >= 700f ? 0.72f : 0.55f,
+                HighlightRolloff = edidMax >= 700f ? 0.55f : 0.65f,
                 Contrast = 1.05f,
                 Saturation = 1.03f,
                 GamutExpansion = 0.35f,

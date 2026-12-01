@@ -9,7 +9,7 @@ cbuffer HdrParams : register(b0)
 {
     float peakBrightness;   // Monitor peak luminance in nits (e.g. 283 or 1000)
     float paperWhite;       // Diffuse SDR white in nits (e.g. 140 or 220)
-    float highlightRolloff; // 0.0..1.0 highlight boost strength
+    float highlightRolloff; // 0.0..1.0 highlight boost strength (lower = only the brightest highlights expand)
     float contrast;         // 0.7..1.5 midtone S-curve contrast
     float saturation;       // 0.5..1.6 chroma saturation
     float gamutExpansion;   // 0.0..1.0 Rec.709 -> Display-P3 gamut expansion
@@ -23,6 +23,10 @@ cbuffer HdrParams : register(b0)
     float texWidth;         // Source/target texture width in pixels
     float texHeight;        // Source/target texture height in pixels
     float frameIndex;       // Frame counter for subtle temporal dither stability
+
+    float4 srcRect;         // xy = UV offset, zw = UV scale of the client area inside the captured window
+    float sceneApl;         // Smoothed average picture level of the source (0..1, gamma-encoded)
+    float3 _pad0;
 };
 
 struct VSOut
@@ -91,7 +95,7 @@ float3 DebandSdr(float2 uv, float2 texel, float strength, float2 pix)
     return saturate(smoothed);
 }
 
-float3 ApplyInverseToneMap(float3 sdrRgb)
+float3 ApplyInverseToneMap(float3 sdrRgb, float apl)
 {
     // 1. Decode SDR with tunable pure power-law gamma
     float gammaVal = clamp(sdrDecodeGamma, 1.2, 3.0);
@@ -111,16 +115,28 @@ float3 ApplyInverseToneMap(float3 sdrRgb)
     }
 
     // 4. Inverse Tone Mapping (expand specular highlights into HDR headroom)
+    //    Only content above a knee is expanded, so midtones, skin, ground and most of a
+    //    sunny sky stay near paper white instead of being pushed toward peak.
     float safePaperWhite = max(paperWhite, 40.0);
     float headroom = max(peakBrightness / safePaperWhite, 1.0);
-    float p = lerp(4.0, 1.3, saturate(highlightRolloff));
-    float rollMask = smoothstep(0.0, 0.05, highlightRolloff);
+    float boost = saturate(highlightRolloff);
+    float knee = lerp(0.82, 0.55, boost);   // SDR luminance where expansion starts
+    float p = lerp(2.6, 1.6, boost);        // >1 keeps the curve C1-smooth at the knee
+    float rollMask = smoothstep(0.0, 0.05, boost);
+
+    // Scene-adaptive headroom: bright, full-screen scenes (sunny skies, snow, white menus)
+    // get far less expansion. Mimics how real HDR grades bright scenes and avoids
+    // hitting the panel's full-field brightness limiter / Mini-LED blooming.
+    float aplDim = smoothstep(0.30, 0.65, saturate(apl));
+    float extra = (headroom - 1.0) * lerp(1.0, 0.30, aplDim) * rollMask;
 
     float y2 = dot(lin, Luma709);
-    float yHdr = y2 + (headroom - 1.0) * pow(saturate(y2), p) * rollMask;
+    float t = saturate((y2 - knee) / (1.0 - knee));
+    float yHdr = y2 + extra * pow(t, p);
     float3 rgbLum = lin * (yHdr / max(y2, 1e-6));
 
-    float3 rgbChan = lin + (headroom - 1.0) * pow(saturate(lin), p) * rollMask;
+    float3 tc = saturate((lin - knee) / (1.0 - knee));
+    float3 rgbChan = lin + extra * pow(tc, p);
     lin = lerp(rgbChan, rgbLum, saturate(huePreservation));
 
     // 5. Saturation adjustment
@@ -146,6 +162,9 @@ float3 ApplyInverseToneMap(float3 sdrRgb)
     float yOut = dot(scRgb, Luma709);
     if (yOut > maxSc && yOut > 1e-6)
         scRgb *= (maxSc / yOut);
+    float chMax = max(scRgb.r, max(scRgb.g, scRgb.b));
+    if (chMax > maxSc * 1.25)
+        scRgb *= (maxSc * 1.25 / chMax);
 
     return scRgb;
 }
@@ -194,7 +213,7 @@ float3 RenderCalibrationPattern(float2 uv, float2 pix)
             float levels[8] = { 0.000, 0.004, 0.008, 0.014, 0.024, 0.040, 0.065, 0.100 };
             result = (localX < 0.05 || localX > 0.95)
                 ? float3(0.0, 0.0, 0.0)
-                : ApplyInverseToneMap(levels[idx].xxx);
+                : ApplyInverseToneMap(levels[idx].xxx, 0.0);
         }
     }
     // Mode 3: 8-bit Banded Sky Gradient (Top) vs Debanded + IGN Dithered Gradient (Bottom)
@@ -205,14 +224,14 @@ float3 RenderCalibrationPattern(float2 uv, float2 pix)
 
         if (uv.y < 0.495)
         {
-            result = ApplyInverseToneMap(q8);
+            result = ApplyInverseToneMap(q8, 0.0);
         }
         else if (uv.y > 0.505)
         {
             float dither = TriangularIgn(pix, frac(frameIndex * 0.6180339) * 13.0);
             float3 smoothCol = lerp(q8, gradCol, saturate(deband));
             smoothCol = saturate(smoothCol + dither * (saturate(deband) / 255.0));
-            result = ApplyInverseToneMap(smoothCol);
+            result = ApplyInverseToneMap(smoothCol, 0.0);
         }
         else
         {
@@ -223,21 +242,31 @@ float3 RenderCalibrationPattern(float2 uv, float2 pix)
     return result;
 }
 
+float3 SrgbToLinear(float3 c)
+{
+    c = saturate(c);
+    return (c <= 0.04045) ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
 float4 PSMain(VSOut i) : SV_Target
 {
     float2 safeSize = max(float2(texWidth, texHeight), float2(1.0, 1.0));
     float2 texel = 1.0 / safeSize;
-    float2 pix = i.uv * safeSize;
 
     if (calibMode > 0.5)
     {
-        return float4(RenderCalibrationPattern(i.uv, pix), 1.0);
+        return float4(RenderCalibrationPattern(i.uv, i.uv * safeSize), 1.0);
     }
+
+    // Map overlay UV -> captured-window UV (crops title bar / borders of non-borderless windows)
+    float2 scale = (srcRect.z > 0.0 && srcRect.w > 0.0) ? srcRect.zw : float2(1.0, 1.0);
+    float2 srcUv = srcRect.xy + i.uv * scale;
+    float2 pix = srcUv * safeSize;
 
     // Split-screen divider line (2px cyan-to-pink Radiance gradient)
     if (splitScreen > 0.5)
     {
-        float distPx = abs(i.uv.x - splitPosition) * safeSize.x;
+        float distPx = abs(i.uv.x - splitPosition) * safeSize.x * scale.x;
         if (distPx < 1.25)
         {
             float3 glow = lerp(float3(0.373, 0.867, 0.925), float3(0.957, 0.604, 0.824), i.uv.y);
@@ -245,13 +274,13 @@ float4 PSMain(VSOut i) : SV_Target
         }
         if (i.uv.x < splitPosition)
         {
-            float3 rawSdr = SdrTex.SampleLevel(LinearClamp, i.uv, 0).rgb;
-            float3 sdrLin = pow(max(rawSdr, 0.0), 2.2) * (max(paperWhite, 40.0) / 80.0);
-            return float4(sdrLin, 1.0);
+            // Reference: how Windows itself shows SDR in HDR mode (piecewise sRGB at paper white)
+            float3 rawSdr = SdrTex.SampleLevel(LinearClamp, srcUv, 0).rgb;
+            return float4(SrgbToLinear(rawSdr) * (max(paperWhite, 40.0) / 80.0), 1.0);
         }
     }
 
-    float3 sdr = DebandSdr(i.uv, texel, deband, pix);
-    float3 hdr = ApplyInverseToneMap(sdr);
+    float3 sdr = DebandSdr(srcUv, texel, deband, pix);
+    float3 hdr = ApplyInverseToneMap(sdr, sceneApl);
     return float4(hdr, 1.0);
 }

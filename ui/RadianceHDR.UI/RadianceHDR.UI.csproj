@@ -35,5 +35,8 @@
     <EmbeddedResource Include="..\..\presets\Acer_Nitro_XV275U_F3.ini">
       <LogicalName>Embedded.Acer_Nitro_XV275U_F3.ini</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="..\..\presets\Acer_Nitro_XV275U_F3_Night.ini">
+      <LogicalName>Embedded.Acer_Nitro_XV275U_F3_Night.ini</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

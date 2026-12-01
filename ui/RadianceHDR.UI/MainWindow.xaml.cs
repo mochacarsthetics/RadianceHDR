@@ -55,6 +55,49 @@ namespace RadianceHDR.UI
         private bool _isExiting = false;
 
         private readonly DispatcherTimer _statusTimer;
+        private int _statusTicks = 0;
+        private DateTime _noticeUntil = DateTime.MinValue;
+
+        /// Shows a message in the footer for a few seconds before live status resumes.
+        private void ShowNotice(string text)
+        {
+            if (TxtFooterStatus == null)
+                return;
+            TxtFooterStatus.Text = text;
+            _noticeUntil = DateTime.UtcNow.AddSeconds(6);
+        }
+
+        /// Re-queries HDR on/off and SDR white for each display without disturbing selection or preset.
+        private void RefreshHdrState()
+        {
+            var fresh = CoreInterop.GetDisplays();
+            if (fresh.Count != _displays.Count)
+            {
+                RefreshDisplays(selectMatchedOnFirstRun: false);
+                return;
+            }
+            for (int i = 0; i < fresh.Count; ++i)
+                _displays[i] = fresh[i];
+            UpdateDisplayTelemetry();
+        }
+
+        private bool IsHdrActiveForWindow(IntPtr hwnd)
+        {
+            RefreshHdrState();
+            if (_displays.Count == 0)
+                return true; // cannot tell; let the engine try
+            if (!CoreInterop.GetWindowRect(hwnd, out var rc))
+                return _displays.Any(d => d.HdrActive != 0);
+
+            int cx = (rc.Left + rc.Right) / 2;
+            int cy = (rc.Top + rc.Bottom) / 2;
+            foreach (var d in _displays)
+            {
+                if (cx >= d.Left && cx < d.Left + d.Width && cy >= d.Top && cy < d.Top + d.Height)
+                    return d.HdrActive != 0;
+            }
+            return _displays.Any(d => d.HdrActive != 0);
+        }
 
         public MainWindow()
         {
@@ -83,24 +126,39 @@ namespace RadianceHDR.UI
                     ("Embedded.InverseToneMap.hlsl", Path.Combine("shaders", "InverseToneMap.hlsl")),
                     ("Embedded.ASUS_TUF_VG27AQ3A.ini", Path.Combine("presets", "ASUS_TUF_VG27AQ3A.ini")),
                     ("Embedded.Acer_Nitro_XV275U_F3.ini", Path.Combine("presets", "Acer_Nitro_XV275U_F3.ini")),
+                    ("Embedded.Acer_Nitro_XV275U_F3_Night.ini", Path.Combine("presets", "Acer_Nitro_XV275U_F3_Night.ini")),
                 };
 
                 foreach (var (resName, relPath) in files)
                 {
-                    string targetPath = Path.Combine(baseDir, relPath);
-                    if (File.Exists(targetPath))
-                        continue;
-
                     using Stream? s = asm.GetManifestResourceStream(resName);
                     if (s == null)
                         continue;
+
+                    using var ms = new MemoryStream();
+                    s.CopyTo(ms);
+                    byte[] embedded = ms.ToArray();
+
+                    string targetPath = Path.Combine(baseDir, relPath);
+
+                    // Built-in files are refreshed whenever the app ships a newer version.
+                    // (Before, existing files were never overwritten, so updated presets and
+                    // shader fixes silently never reached anyone who had run the app once.)
+                    // User customisations live in RadianceHDR.ini; an edited shader is kept as .bak.
+                    if (File.Exists(targetPath))
+                    {
+                        byte[] existing = File.ReadAllBytes(targetPath);
+                        if (existing.AsSpan().SequenceEqual(embedded))
+                            continue;
+                        if (relPath.EndsWith(".hlsl", StringComparison.OrdinalIgnoreCase))
+                            File.Copy(targetPath, targetPath + ".bak", overwrite: true);
+                    }
 
                     string? parent = Path.GetDirectoryName(targetPath);
                     if (!string.IsNullOrEmpty(parent))
                         Directory.CreateDirectory(parent);
 
-                    using FileStream fs = File.Create(targetPath);
-                    s.CopyTo(fs);
+                    File.WriteAllBytes(targetPath, embedded);
                 }
             }
             catch
@@ -252,10 +310,13 @@ namespace RadianceHDR.UI
                 return;
 
             uint mods = CoreInterop.MOD_ALT | CoreInterop.MOD_SHIFT | CoreInterop.MOD_NOREPEAT;
-            CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleHdr, mods, (uint)'H');
-            CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleSplit, mods, (uint)'C');
-            CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleUi, mods, (uint)'U');
-            CoreInterop.RegisterHotKey(_hwnd, HotkeyReloadShader, mods, (uint)'R');
+            var failed = new List<string>();
+            if (!CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleHdr, mods, (uint)'H')) failed.Add("Alt+Shift+H");
+            if (!CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleSplit, mods, (uint)'C')) failed.Add("Alt+Shift+C");
+            if (!CoreInterop.RegisterHotKey(_hwnd, HotkeyToggleUi, mods, (uint)'U')) failed.Add("Alt+Shift+U");
+            if (!CoreInterop.RegisterHotKey(_hwnd, HotkeyReloadShader, mods, (uint)'R')) failed.Add("Alt+Shift+R");
+            if (failed.Count > 0)
+                ShowNotice($"Hotkey in use by another app: {string.Join(", ", failed)}");
         }
 
         private void UnregisterGlobalHotkeys()
@@ -439,8 +500,10 @@ namespace RadianceHDR.UI
             if (CmbDisplays == null || TxtPnpChip == null || TxtHdrStatus == null)
                 return;
 
-            if (CmbDisplays.SelectedItem is RhdrDisplayInfo d)
+            int selIdx = CmbDisplays.SelectedIndex;
+            if (selIdx >= 0 && selIdx < _displays.Count)
             {
+                RhdrDisplayInfo d = _displays[selIdx];
                 TxtPnpChip.Text = string.IsNullOrWhiteSpace(d.PnpId) ? "PNP: —" : $"PNP: {d.PnpId}";
                 TxtEdidPeak.Text = $"EDID Peak: {d.MaxLuminance:0} nits";
                 TxtSdrWhite.Text = $"SDR White: {d.SdrWhiteLevelNits:0} nits";
@@ -616,13 +679,24 @@ namespace RadianceHDR.UI
 
             if (targetHwnd == 0)
             {
-                TxtFooterStatus.Text = "Select a borderless game window first.";
+                ShowNotice("Select a borderless game window first.");
+                return;
+            }
+
+            // Without Windows HDR the desktop is SDR: every value above SDR white gets clipped,
+            // which looks blown out / overexposed. Refuse instead of producing a bad image.
+            if (!IsHdrActiveForWindow(new IntPtr((long)targetHwnd)))
+            {
+                ShowNotice("Windows HDR is OFF on this display. Turn on Settings > System > Display > Use HDR (Win+Alt+B), then try again.");
                 return;
             }
 
             // Auto-apply saved per-game profile if present for this window title
             if (!string.IsNullOrWhiteSpace(targetTitle) && _config.GameProfiles.TryGetValue(targetTitle, out var gameParams))
+            {
                 SetSlidersFromParams(gameParams);
+                ShowNotice($"Loaded per-game profile for \"{targetTitle}\" (overrides the monitor preset).");
+            }
 
             PushParamsToEngine();
             CoreInterop.rhdr_start_window(_engine, targetHwnd);
@@ -669,26 +743,35 @@ namespace RadianceHDR.UI
             CoreInterop.rhdr_get_status(_engine, out var st);
             UpdateShaderStatusBadge(st.ShaderOk != 0, st.LastError);
 
+            // Pick up Windows HDR being toggled while the app is open (~every 2 s).
+            if (++_statusTicks % 6 == 0)
+                RefreshHdrState();
+
+            string footer;
             if (st.Active != 0)
             {
                 if (st.CalibMode > 0)
                 {
                     BtnToggleOverlay.Content = "Enable HDR Overlay";
-                    TxtFooterStatus.Text = $"Calibration Pattern #{st.CalibMode} · {st.Fps:0} fps";
+                    footer = $"Calibration Pattern #{st.CalibMode} · {st.Fps:0} fps";
                 }
                 else
                 {
                     BtnToggleOverlay.Content = "Stop HDR Overlay";
-                    TxtFooterStatus.Text = $"Active on \"{st.TargetTitle}\" · {st.Fps:0} fps";
+                    footer = $"Active on \"{st.TargetTitle}\" · {st.Fps:0} fps";
                 }
             }
             else
             {
                 BtnToggleOverlay.Content = "Enable HDR Overlay";
-                TxtFooterStatus.Text = string.IsNullOrWhiteSpace(st.LastError)
+                footer = string.IsNullOrWhiteSpace(st.LastError)
                     ? "Idle · Borderless Windowed + Windows HDR required"
                     : $"Stopped: {st.LastError}";
             }
+
+            // A recent notice (HDR off, profile loaded, hotkey conflict) stays visible for a few seconds.
+            if (DateTime.UtcNow >= _noticeUntil)
+                TxtFooterStatus.Text = footer;
         }
 
         // UI Event Handlers
@@ -779,6 +862,15 @@ namespace RadianceHDR.UI
             }
 
             int dispIdx = Math.Max(0, CmbDisplays.SelectedIndex);
+            RefreshHdrState();
+            if (dispIdx < _displays.Count && _displays[dispIdx].HdrActive == 0)
+            {
+                ShowNotice("Calibration patterns need Windows HDR ON for this display (Win+Alt+B).");
+                _suppressUiEvents = true;
+                RbCalibOff.IsChecked = true;
+                _suppressUiEvents = false;
+                return;
+            }
             PushParamsToEngine();
             CoreInterop.rhdr_start_calibration(_engine, dispIdx, mode);
         }

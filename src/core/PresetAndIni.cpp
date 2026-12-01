@@ -138,7 +138,7 @@ RhdrParams BuildAutoEdidParams(const RhdrDisplayInfo& display)
     float sdrWhite = display.sdrWhiteLevelNits >= 80.0f ? display.sdrWhiteLevelNits : 140.0f;
     p.peakBrightness = edidMax;
     p.paperWhite = std::clamp(std::max(sdrWhite, edidMax * 0.25f), 120.0f, std::min(260.0f, edidMax * 0.60f));
-    p.highlightRolloff = edidMax >= 700.0f ? 0.72f : 0.55f;
+    p.highlightRolloff = edidMax >= 700.0f ? 0.55f : 0.65f; // less headroom -> earlier knee
     p.blackFloor = display.minLuminance <= 0.05f ? 0.004f : 0.008f;
     return ClampParams(p);
 }

@@ -333,35 +333,35 @@
                                 <TextBlock Text="Peak Brightness" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValPeak" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="283 nits" />
                             </DockPanel>
-                            <Slider x:Name="SldPeak" Style="{StaticResource RadianceSlider}" Minimum="150" Maximum="2000" Value="283" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldPeak" ToolTip="Brightest highlight the overlay will output. Set to where the White Clipping pattern stops getting brighter." Style="{StaticResource RadianceSlider}" Minimum="150" Maximum="2000" Value="283" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- Paper White -->
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock Text="Paper White (SDR Content)" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValPaperWhite" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="140 nits" />
                             </DockPanel>
-                            <Slider x:Name="SldPaperWhite" Style="{StaticResource RadianceSlider}" Minimum="60" Maximum="500" Value="140" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldPaperWhite" ToolTip="Brightness of normal (non-highlight) SDR content. Lower it if the whole image feels too bright; 130-200 nits suits most rooms." Style="{StaticResource RadianceSlider}" Minimum="60" Maximum="500" Value="140" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- Highlight Rolloff -->
                             <DockPanel Margin="0,0,0,2">
-                                <TextBlock Text="Highlight Rolloff (HDR Boost)" FontSize="13" FontWeight="Medium" />
+                                <TextBlock Text="Highlight Boost" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValRolloff" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.55" />
                             </DockPanel>
-                            <Slider x:Name="SldRolloff" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.55" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldRolloff" ToolTip="How much of the image is expanded into HDR. Low = only the brightest highlights (sun, lights) get boosted; high = more of the bright range. Bright full-screen scenes are tamed automatically." Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.55" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- Black Floor -->
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock Text="Black Floor Toe" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValBlackFloor" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.008" />
                             </DockPanel>
-                            <Slider x:Name="SldBlackFloor" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="0.040" Value="0.008" TickFrequency="0.001" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldBlackFloor" ToolTip="Pulls near-black grey toward true black. Too high crushes shadow detail; check with the Black Floor pattern." Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="0.040" Value="0.008" TickFrequency="0.001" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- SDR Decode Gamma -->
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock Text="SDR Decode Gamma" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValGamma" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="2.20" />
                             </DockPanel>
-                            <Slider x:Name="SldGamma" Style="{StaticResource RadianceSlider}" Minimum="1.80" Maximum="2.60" Value="2.20" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
+                            <Slider x:Name="SldGamma" ToolTip="How the game's SDR image is decoded. 2.2 matches most PC games; raise toward 2.4 if shadows look washed out." Style="{StaticResource RadianceSlider}" Minimum="1.80" Maximum="2.60" Value="2.20" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
                         </StackPanel>
                     </Border>
 
@@ -389,21 +389,21 @@
                                 <TextBlock Text="Gamut Expansion (Rec.709 → P3)" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValGamut" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.35" />
                             </DockPanel>
-                            <Slider x:Name="SldGamut" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.35" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldGamut" ToolTip="Stretches Rec.709 colours toward the wider P3 gamut. Keep low (0.2-0.3) on Quantum Dot panels or skin tones and foliage get oversaturated." Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.35" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- Hue Preservation -->
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock Text="Hue Preservation" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValHue" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.85" />
                             </DockPanel>
-                            <Slider x:Name="SldHue" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.85" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
+                            <Slider x:Name="SldHue" ToolTip="High = highlights keep their colour (orange sun stays orange). Low = highlights drift toward white like film." Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.85" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" Margin="0,0,0,10" />
 
                             <!-- Deband -->
                             <DockPanel Margin="0,0,0,2">
                                 <TextBlock Text="Deband &amp; IGN Dither" FontSize="13" FontWeight="Medium" />
                                 <TextBlock x:Name="ValDeband" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Text="0.50" />
                             </DockPanel>
-                            <Slider x:Name="SldDeband" Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.50" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
+                            <Slider x:Name="SldDeband" ToolTip="Smooths 8-bit banding in skies and fog before expansion. Check with the Gradient Deband pattern." Style="{StaticResource RadianceSlider}" Minimum="0" Maximum="1" Value="0.50" TickFrequency="0.01" ValueChanged="SliderParam_ValueChanged" />
                         </StackPanel>
                     </Border>
                 </Grid>

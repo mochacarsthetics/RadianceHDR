@@ -129,15 +129,23 @@ struct WgcCapture::Impl
         D3D11_TEXTURE2D_DESC desc{};
         desc.Width = static_cast<UINT>(width);
         desc.Height = static_cast<UINT>(height);
-        desc.MipLevels = 1;
+        desc.MipLevels = 0; // full chain: lets the renderer GenerateMips() to measure average picture level
         desc.ArraySize = 1;
         desc.Format = format;
         desc.SampleDesc.Count = 1;
         desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
 
         if (FAILED(device->CreateTexture2D(&desc, nullptr, &gpuCopyTex)))
-            return false;
+        {
+            // Fallback: single-mip texture (scene-adaptive brightness is then disabled).
+            desc.MipLevels = 1;
+            desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            desc.MiscFlags = 0;
+            if (FAILED(device->CreateTexture2D(&desc, nullptr, &gpuCopyTex)))
+                return false;
+        }
 
         copyWidth = width;
         copyHeight = height;
@@ -252,8 +260,11 @@ void WgcCapture::Stop()
     impl_->StopInternal();
 }
 
-bool WgcCapture::AcquireLatestFrame(ID3D11Device* device, ID3D11DeviceContext* ctx, ID3D11Texture2D** outTexture, int& outWidth, int& outHeight)
+bool WgcCapture::AcquireLatestFrame(ID3D11Device* device, ID3D11DeviceContext* ctx, ID3D11Texture2D** outTexture, int& outWidth, int& outHeight,
+                                    bool* outIsNewFrame)
 {
+    if (outIsNewFrame)
+        *outIsNewFrame = false;
     if (!impl_->active.load() || !device || !ctx)
         return false;
 
@@ -324,6 +335,8 @@ bool WgcCapture::AcquireLatestFrame(ID3D11Device* device, ID3D11DeviceContext* c
                 outWidth = w;
                 outHeight = h;
                 copied = true;
+                if (outIsNewFrame)
+                    *outIsNewFrame = true;
             }
         }
 

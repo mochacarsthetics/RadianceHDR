@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -55,9 +56,20 @@ struct alignas(16) ShaderConstants
     float texWidth;
     float texHeight;
     float frameIndex;
+
+    // Engine-internal fields (not part of the public RhdrParams ABI)
+    float srcU0;      // UV offset of the client area inside the captured window
+    float srcV0;
+    float srcUScale;  // UV scale of the client area inside the captured window
+    float srcVScale;
+
+    float sceneApl;   // smoothed average picture level (0..1, gamma-encoded)
+    float pad0;
+    float pad1;
+    float pad2;
 };
 
-static_assert(sizeof(ShaderConstants) == 64, "Constant buffer must be 64 bytes (4x float4).");
+static_assert(sizeof(ShaderConstants) == 96, "Constant buffer must be 96 bytes (6x float4) and match HdrParams in the HLSL.");
 
 const wchar_t* kOverlayClassName = L"RadianceHDROverlayWindowClass";
 
@@ -140,6 +152,15 @@ struct HdrOverlay::Impl
     int scWidth = 0;
     int scHeight = 0;
     bool overlayVisible = false;
+    RECT lastOverlayRect{};
+    HWND lastInsertAfter = nullptr;
+
+    // Average-picture-level readback (1x1 smallest mip -> staging ring, read one frame late, no GPU stall)
+    ComPtr<ID3D11Texture2D> aplStaging[2];
+    bool aplPending[2] = {false, false};
+    int aplWriteIdx = 0;
+    float aplSmoothed = 0.25f;
+    std::chrono::steady_clock::time_point aplLastUpdate{};
 
     explicit Impl(const std::wstring& sp) : shaderPath(sp) {}
 
@@ -223,6 +244,13 @@ struct HdrOverlay::Impl
 
         ComPtr<IDXGIDevice> dxgiDev;
         device.As(&dxgiDev);
+
+        // Default DXGI frame queue is 3 deep. The overlay already sits one capture frame behind
+        // the game, so keep at most one frame in flight to minimise added input latency.
+        ComPtr<IDXGIDevice1> dxgiDev1;
+        if (SUCCEEDED(dxgiDev.As(&dxgiDev1)))
+            dxgiDev1->SetMaximumFrameLatency(1);
+
         ComPtr<IDXGIAdapter> adapter;
         dxgiDev->GetAdapter(&adapter);
         adapter->GetParent(IID_PPV_ARGS(&dxgiFactory));
@@ -343,6 +371,11 @@ struct HdrOverlay::Impl
 
     void CleanupGraphics()
     {
+        aplStaging[0].Reset();
+        aplStaging[1].Reset();
+        aplPending[0] = aplPending[1] = false;
+        lastOverlayRect = RECT{};
+        lastInsertAfter = nullptr;
         srv.Reset();
         srvSourceTex = nullptr;
         sampler.Reset();
@@ -395,14 +428,87 @@ struct HdrOverlay::Impl
         if (placeBehindHwnd && IsWindow(placeBehindHwnd) && IsWindowVisible(placeBehindHwnd))
             insertAfter = placeBehindHwnd;
 
+        // Skip the SetWindowPos syscall when nothing moved (it ran every frame before).
+        RECT rc{x, y, x + w, y + h};
+        if (overlayVisible && EqualRect(&rc, &lastOverlayRect) && insertAfter == lastInsertAfter)
+            return;
+
         UINT flags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
         SetWindowPos(overlayHwnd, insertAfter, x, y, w, h, flags);
+        lastOverlayRect = rc;
+        lastInsertAfter = insertAfter;
         overlayVisible = true;
+    }
+
+    // Copy the smallest mip (= frame average) to staging and read the previous copy back without stalling.
+    void UpdateSceneApl(ID3D11Texture2D* frameTex)
+    {
+        if (!frameTex || !srv)
+            return;
+
+        D3D11_TEXTURE2D_DESC desc{};
+        frameTex->GetDesc(&desc);
+        if (desc.MipLevels <= 1 || !(desc.MiscFlags & D3D11_RESOURCE_MISC_GENERATE_MIPS))
+            return;
+
+        ctx->GenerateMips(srv.Get());
+
+        if (!aplStaging[0])
+        {
+            D3D11_TEXTURE2D_DESC sd{};
+            sd.Width = 1;
+            sd.Height = 1;
+            sd.MipLevels = 1;
+            sd.ArraySize = 1;
+            sd.Format = desc.Format;
+            sd.SampleDesc.Count = 1;
+            sd.Usage = D3D11_USAGE_STAGING;
+            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            if (FAILED(device->CreateTexture2D(&sd, nullptr, &aplStaging[0])) ||
+                FAILED(device->CreateTexture2D(&sd, nullptr, &aplStaging[1])))
+            {
+                aplStaging[0].Reset();
+                aplStaging[1].Reset();
+                return;
+            }
+        }
+
+        const UINT lastMip = desc.MipLevels - 1;
+        ctx->CopySubresourceRegion(aplStaging[aplWriteIdx].Get(), 0, 0, 0, 0, frameTex, lastMip, nullptr);
+        aplPending[aplWriteIdx] = true;
+
+        const int readIdx = aplWriteIdx ^ 1;
+        aplWriteIdx = readIdx;
+        if (!aplPending[readIdx])
+            return;
+
+        D3D11_MAPPED_SUBRESOURCE m{};
+        if (ctx->Map(aplStaging[readIdx].Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m) != S_OK)
+            return;
+        const uint8_t* px = static_cast<const uint8_t*>(m.pData); // B8G8R8A8
+        float b = px[0] / 255.0f, g = px[1] / 255.0f, r = px[2] / 255.0f;
+        ctx->Unmap(aplStaging[readIdx].Get(), 0);
+        aplPending[readIdx] = false;
+
+        float apl = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+
+        // Exponential smoothing (~0.4 s time constant) so scene cuts do not pump brightness.
+        auto now = std::chrono::steady_clock::now();
+        float dt = aplLastUpdate.time_since_epoch().count() == 0
+                       ? 1.0f
+                       : std::chrono::duration<float>(now - aplLastUpdate).count();
+        aplLastUpdate = now;
+        float k = 1.0f - std::exp(-std::clamp(dt, 0.0f, 1.0f) / 0.4f);
+        aplSmoothed += (apl - aplSmoothed) * k;
     }
 
     void RenderThreadMain()
     {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
+
+        // Work in physical pixels regardless of the host UI's DPI mode, so client rects,
+        // DWM frame bounds and WGC frames all agree on scaled / mixed-DPI setups.
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         std::wstring err;
         if (!InitGraphics(err))
@@ -442,6 +548,10 @@ struct HdrOverlay::Impl
         uint64_t frameCounter = 0;
         auto fpsWindowStart = std::chrono::steady_clock::now();
         int fpsFrames = 0;
+        RhdrParams lastRenderedParams{};
+        bool haveRendered = false;
+        auto lastPresent = std::chrono::steady_clock::now();
+        float srcRect[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 
         while (!stopRequested.load())
         {
@@ -479,6 +589,7 @@ struct HdrOverlay::Impl
             bool shouldRender = false;
             ID3D11Texture2D* frameTex = nullptr;
             int texW = 0, texH = 0;
+            bool isNewFrame = false;
 
             if (curMode == 2)
             {
@@ -548,7 +659,7 @@ struct HdrOverlay::Impl
                 if (ev)
                     WaitForSingleObject(ev, 8);
 
-                if (!capture.AcquireLatestFrame(device.Get(), ctx.Get(), &frameTex, texW, texH) || !frameTex)
+                if (!capture.AcquireLatestFrame(device.Get(), ctx.Get(), &frameTex, texW, texH, &isNewFrame) || !frameTex)
                 {
                     if (!capture.IsActive())
                     {
@@ -561,7 +672,31 @@ struct HdrOverlay::Impl
 
                 localParams.calibMode = 0;
                 PositionOverlay(renderX, renderY, renderW, renderH, isUiFg ? localUi : nullptr);
-                shouldRender = true;
+
+                // WGC captures the window's visible frame (title bar + borders included).
+                // Map the client area inside it so windowed (non-borderless) games line up.
+                srcRect[0] = 0.0f; srcRect[1] = 0.0f; srcRect[2] = 1.0f; srcRect[3] = 1.0f;
+                RECT frameRc{};
+                if (texW > 0 && texH > 0 && (texW != renderW || texH != renderH) &&
+                    SUCCEEDED(DwmGetWindowAttribute(localTarget, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRc, sizeof(frameRc))))
+                {
+                    int offX = renderX - frameRc.left;
+                    int offY = renderY - frameRc.top;
+                    if (offX >= 0 && offY >= 0 && offX + renderW <= texW && offY + renderH <= texH)
+                    {
+                        srcRect[0] = static_cast<float>(offX) / texW;
+                        srcRect[1] = static_cast<float>(offY) / texH;
+                        srcRect[2] = static_cast<float>(renderW) / texW;
+                        srcRect[3] = static_cast<float>(renderH) / texH;
+                    }
+                }
+
+                // Only re-render when there is something new to show: a fresh game frame, a slider
+                // change, a resize, or a slow keep-alive. Previously every loop re-presented.
+                bool paramsChanged = !haveRendered || std::memcmp(&localParams, &lastRenderedParams, sizeof(RhdrParams)) != 0;
+                bool resized = (renderW != scWidth || renderH != scHeight);
+                bool keepAlive = std::chrono::steady_clock::now() - lastPresent > std::chrono::milliseconds(250);
+                shouldRender = isNewFrame || paramsChanged || resized || keepAlive;
             }
 
             if (shouldRender && CreateOrResizeSwapChain(renderW, renderH, err))
@@ -572,6 +707,9 @@ struct HdrOverlay::Impl
                     if (SUCCEEDED(device->CreateShaderResourceView(frameTex, nullptr, &srv)))
                         srvSourceTex = frameTex;
                 }
+
+                if (curMode == 1 && isNewFrame)
+                    UpdateSceneApl(frameTex);
 
                 D3D11_MAPPED_SUBRESOURCE mapped{};
                 if (SUCCEEDED(ctx->Map(cbuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
@@ -593,6 +731,12 @@ struct HdrOverlay::Impl
                     cb->texWidth = static_cast<float>(texW > 0 ? texW : renderW);
                     cb->texHeight = static_cast<float>(texH > 0 ? texH : renderH);
                     cb->frameIndex = static_cast<float>(frameCounter & 0xFFFF);
+                    cb->srcU0 = (curMode == 1) ? srcRect[0] : 0.0f;
+                    cb->srcV0 = (curMode == 1) ? srcRect[1] : 0.0f;
+                    cb->srcUScale = (curMode == 1) ? srcRect[2] : 1.0f;
+                    cb->srcVScale = (curMode == 1) ? srcRect[3] : 1.0f;
+                    cb->sceneApl = (curMode == 1) ? aplSmoothed : 0.0f;
+                    cb->pad0 = cb->pad1 = cb->pad2 = 0.0f;
                     ctx->Unmap(cbuffer.Get(), 0);
                 }
 
@@ -625,6 +769,9 @@ struct HdrOverlay::Impl
                 ctx->PSSetShaderResources(0, 1, &nullSrv);
 
                 swapChain->Present(1, 0);
+                lastPresent = std::chrono::steady_clock::now();
+                lastRenderedParams = localParams;
+                haveRendered = true;
                 ++frameCounter;
                 ++fpsFrames;
 
