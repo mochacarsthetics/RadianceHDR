@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(RadianceHDR LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20) # C++/WinRT needs C++20 <coroutine>; newer MSVC STL rejects the C++17 experimental fallback (STL1011)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
